@@ -154,12 +154,6 @@ st.set_page_config(
 )
 
 
-st_autorefresh(
-    interval=1000,
-    key="game_refresh"
-)
-
-
 st.title("🌍 세계지리 게임")
 
 # =========================
