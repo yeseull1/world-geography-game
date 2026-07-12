@@ -1,14 +1,21 @@
 import streamlit as st
 import pandas as pd
 import random
+import string
+
 from streamlit_autorefresh import st_autorefresh
+
+from game_state import get_game_state, save_game_state
+
+
+# =========================
+# 실시간 화면 갱신
+# =========================
+
 st_autorefresh(
     interval=1000,
     key="game_refresh"
 )
-
-from game_state import get_game_state, save_game_state
-import string
 
 # =========================
 # 방 입장
