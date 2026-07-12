@@ -2,7 +2,10 @@ import streamlit as st
 import pandas as pd
 import random
 from streamlit_autorefresh import st_autorefresh
-st_autorefresh(interval=1000, key="refresh")
+st_autorefresh(
+    interval=1000,
+    key="game_refresh"
+)
 
 from game_state import get_game_state, save_game_state
 import string
@@ -166,26 +169,77 @@ board = countries["country"].tolist()
 # Firebase 게임 상태 불러오기
 # =========================
 
-if "loaded" not in st.session_state:
+firebase_state = get_game_state(
+    st.session_state.room
+)
 
-    firebase_state = get_game_state(st.session_state.room)
 
-    firebase_state = get_game_state(st.session_state.room)
+if firebase_state is None:
 
+    firebase_state = {}
+
+
+# =========================
+# 플레이어 배정
+# =========================
 
 if "player" not in st.session_state:
 
-    state = get_game_state(
-        st.session_state.room
-    )
+    state = firebase_state
 
-    if state is None:
+
+    if not state:
+
         st.session_state.player = 1
 
+
     else:
-        ...
+
+        if not state.get(
+            "p1_connected",
+            False
+        ):
+
+            st.session_state.player = 1
 
 
+        else:
+
+            st.session_state.player = 2
+
+
+
+    state["p1_connected"] = (
+
+        st.session_state.player == 1
+
+        or state.get(
+            "p1_connected",
+            False
+        )
+
+    )
+
+
+    state["p2_connected"] = (
+
+        st.session_state.player == 2
+
+        or state.get(
+            "p2_connected",
+            False
+        )
+
+    )
+
+
+    save_game_state(
+
+        st.session_state.room,
+
+        state
+
+    )
 
 # =========================
 # 기본 상태
