@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import random
 from streamlit_autorefresh import st_autorefresh
+st_autorefresh(interval=1000, key="refresh")
 
 from game_state import get_game_state, save_game_state
 import string
