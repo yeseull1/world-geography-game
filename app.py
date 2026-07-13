@@ -1,153 +1,17 @@
+# =========================
+# 1/5
+# import ~ 초기 상태 ~ 퀴즈 생성
+# =========================
+
 import streamlit as st
 import pandas as pd
 import random
-import string
-
-from streamlit_autorefresh import st_autorefresh
-
-from game_state import get_game_state, save_game_state
 
 
 # =========================
-# 실시간 화면 갱신
+# 페이지 설정
 # =========================
 
-st_autorefresh(
-    interval=1000,
-    key="game_refresh"
-)
-
-# =========================
-# 방 입장
-# =========================
-
-if "room_joined" not in st.session_state:
-
-
-    st.session_state.room_joined = False
-
-# =========================
-# 방 입장
-# =========================
-
-if "room_joined" not in st.session_state:
-
-    st.session_state.room_joined = False
-
-
-
-if not st.session_state.room_joined:
-
-
-    st.subheader("🎮 게임방 입장")
-
-
-    room = st.text_input(
-        "방 코드 입력"
-    )
-
-
-    if st.button("입장"):
-
-
-        if room:
-
-
-            st.session_state.room = room
-
-            st.session_state.room_joined = True
-
-            st.rerun()
-
-
-    st.stop()
-
-
-
-# =========================
-# 플레이어 배정
-# =========================
-
-if "player" not in st.session_state:
-
-
-    state = get_game_state(
-        st.session_state.room
-    )
-
-
-    if state is None:
-
-
-        st.session_state.player = 1
-
-
-    else:
-
-
-        if not state.get(
-            "p1_connected",
-            False
-        ):
-
-            st.session_state.player = 1
-
-
-        else:
-
-            st.session_state.player = 2
-
-
-
-    state = state or {}
-
-
-    state["p1_connected"] = (
-
-        st.session_state.player == 1
-
-        or state.get(
-            "p1_connected",
-            False
-        )
-
-    )
-
-
-    state["p2_connected"] = (
-
-        st.session_state.player == 2
-
-        or state.get(
-            "p2_connected",
-            False
-        )
-
-    )
-
-
-    save_game_state(
-
-        st.session_state.room,
-
-        state
-
-    )
-
-
-
-# 내 플레이어 표시
-
-if st.session_state.player == 1:
-
-    st.success("🔴 플레이어 1로 입장했습니다.")
-
-else:
-
-    st.success("🔵 플레이어 2로 입장했습니다.")
-# =========================
-# 설정
-# =========================
 st.set_page_config(
     page_title="세계지리 게임",
     layout="wide"
@@ -155,6 +19,7 @@ st.set_page_config(
 
 
 st.title("🌍 세계지리 게임")
+
 
 # =========================
 # 데이터
@@ -165,90 +30,14 @@ countries = pd.read_csv("countries.csv")
 board = countries["country"].tolist()
 
 
-
 # =========================
-# Firebase 게임 상태 불러오기
-# =========================
-
-firebase_state = get_game_state(
-    st.session_state.room
-)
-
-
-if firebase_state is None:
-
-    firebase_state = {}
-
-
-# =========================
-# 플레이어 배정
-# =========================
-
-if "player" not in st.session_state:
-
-    state = firebase_state
-
-
-    if not state:
-
-        st.session_state.player = 1
-
-
-    else:
-
-        if not state.get(
-            "p1_connected",
-            False
-        ):
-
-            st.session_state.player = 1
-
-
-        else:
-
-            st.session_state.player = 2
-
-
-
-    state["p1_connected"] = (
-
-        st.session_state.player == 1
-
-        or state.get(
-            "p1_connected",
-            False
-        )
-
-    )
-
-
-    state["p2_connected"] = (
-
-        st.session_state.player == 2
-
-        or state.get(
-            "p2_connected",
-            False
-        )
-
-    )
-
-
-    save_game_state(
-
-        st.session_state.room,
-
-        state
-
-    )
-
-# =========================
-# 기본 상태
+# 기본 상태 설정
 # =========================
 
 default_state = {
 
     "p1_pos": 0,
+
     "p2_pos": 0,
 
     "current_player": 1,
@@ -261,18 +50,13 @@ default_state = {
 
     "extra_move": False,
 
-    "need_quiz": False,
-
     "last_result": None,
 
     "p1_finished": False,
 
-    "p2_finished": False,
-
-    "room": "room1"
+    "p2_finished": False
 
 }
-
 
 
 for key, value in default_state.items():
@@ -284,21 +68,7 @@ for key, value in default_state.items():
 
 
 # =========================
-# 상태 저장 함수
-# =========================
-
-def sync():
-
-    data = {}
-
-    for key in default_state.keys():
-
-        data[key] = st.session_state[key]
-
-    save_game_state(st.session_state.room, data)
-
-    # =========================
-# 퀴즈 생성
+# 퀴즈 생성 함수
 # =========================
 
 def create_quiz(country):
@@ -369,7 +139,9 @@ def create_quiz(country):
         min(3, len(wrong))
     )
 
+
     choices.append(answer)
+
 
     random.shuffle(choices)
 
@@ -384,42 +156,40 @@ def create_quiz(country):
 
     }
 
-
-
-
-
+ # =========================
+# 2/5
+# 보드 출력
 # =========================
-# 보드
-# =========================
+
 
 st.subheader("🗺️ 세계 여행 보드")
 
 
 positions = {
 
-0:(0,0),
-1:(0,1),
-2:(0,2),
-3:(0,3),
-4:(0,4),
-5:(0,5),
-6:(0,6),
+    0:(0,0),
+    1:(0,1),
+    2:(0,2),
+    3:(0,3),
+    4:(0,4),
+    5:(0,5),
+    6:(0,6),
 
-7:(1,6),
-8:(2,6),
-9:(3,6),
+    7:(1,6),
+    8:(2,6),
+    9:(3,6),
 
-10:(4,6),
-11:(4,5),
-12:(4,4),
-13:(4,3),
-14:(4,2),
-15:(4,1),
-16:(4,0),
+    10:(4,6),
+    11:(4,5),
+    12:(4,4),
+    13:(4,3),
+    14:(4,2),
+    15:(4,1),
+    16:(4,0),
 
-17:(3,0),
-18:(2,0),
-19:(1,0)
+    17:(3,0),
+    18:(2,0),
+    19:(1,0)
 
 }
 
@@ -451,7 +221,6 @@ for idx, (r,c) in positions.items():
 
 
     grid[r][c] = name
-
 
 
 
@@ -529,6 +298,7 @@ for row in grid:
 st.divider()
 
 
+
 if st.session_state.current_player == 1:
 
     st.info("🔴 플레이어 1 차례")
@@ -538,40 +308,13 @@ else:
     st.info("🔵 플레이어 2 차례")
 
     # =========================
-# 현재 위치 퀴즈 생성
+# 3/5
+# 주사위 이동 + 승리 처리
 # =========================
-
-if (
-    st.session_state.need_quiz
-    and st.session_state.quiz is None
-):
-
-    if st.session_state.current_player == 1:
-
-        country = board[
-            st.session_state.p1_pos
-        ]
-
-    else:
-
-        country = board[
-            st.session_state.p2_pos
-        ]
-
-
-    st.session_state.quiz_country = country
-
-    st.session_state.quiz = create_quiz(country)
-
-    st.session_state.need_quiz = False
-
-    sync()
-
-    st.rerun()
 
 
 # =========================
-# 주사위
+# 주사위 버튼
 # =========================
 
 if (
@@ -579,14 +322,13 @@ if (
     and not st.session_state.next_button
     and not st.session_state.p1_finished
     and not st.session_state.p2_finished
-    and st.session_state.player == st.session_state.current_player
 ):
 
 
     if st.button("🎲 주사위 굴리기"):
 
 
-        dice = random.randint(1,3)
+        dice = random.randint(1, 3)
 
 
         st.write(
@@ -596,10 +338,10 @@ if (
 
 
         # =========================
-        # 플레이어 이동
+        # 플레이어 1 이동
         # =========================
 
-        if st.session_state.player == 1:
+        if st.session_state.current_player == 1:
 
 
             new_pos = (
@@ -625,6 +367,10 @@ if (
             ]
 
 
+
+        # =========================
+        # 플레이어 2 이동
+        # =========================
 
         else:
 
@@ -659,7 +405,6 @@ if (
 
         if st.session_state.p1_finished:
 
-            sync()
 
             st.balloons()
 
@@ -673,7 +418,6 @@ if (
 
         if st.session_state.p2_finished:
 
-            sync()
 
             st.balloons()
 
@@ -690,7 +434,7 @@ if (
 
 
         # =========================
-        # 추가 이동 처리
+        # 추가 이동 여부
         # =========================
 
         if st.session_state.extra_move:
@@ -705,8 +449,6 @@ if (
 
 
 
-            # 턴 변경
-
             if st.session_state.current_player == 1:
 
                 st.session_state.current_player = 2
@@ -718,22 +460,23 @@ if (
 
 
 
-            st.session_state.need_quiz = True
+            st.session_state.quiz = create_quiz(country)
 
 
 
         else:
 
 
-            # 이동 후 국가 퀴즈
-
             st.session_state.quiz = create_quiz(country)
 
 
 
-        sync()
-
         st.rerun()
+
+        # =========================
+# 4/5
+# 퀴즈 진행 + 제출 + 다음으로
+# =========================
 
 
 # =========================
@@ -778,6 +521,7 @@ if st.session_state.quiz:
             st.session_state.last_result = "correct"
 
 
+
         else:
 
 
@@ -792,7 +536,6 @@ if st.session_state.quiz:
 
         st.session_state.next_button = True
 
-        sync()
 
         st.rerun()
 
@@ -816,7 +559,9 @@ if st.session_state.next_button:
 
 
 
+        # =========================
         # 정답
+        # =========================
 
         if st.session_state.last_result == "correct":
 
@@ -825,14 +570,18 @@ if st.session_state.next_button:
 
 
 
+        # =========================
         # 오답
+        # =========================
 
         elif st.session_state.last_result == "wrong":
+
 
 
             if st.session_state.current_player == 1:
 
                 st.session_state.current_player = 2
+
 
             else:
 
@@ -840,64 +589,50 @@ if st.session_state.next_button:
 
 
 
-            st.session_state.need_quiz = True
-
-
-
         st.session_state.last_result = None
 
 
-        sync()
-
         st.rerun()
 
-
-
-
-
+        # =========================
+# 5/5
+# 게임 초기화
 # =========================
-# 초기화
-# =========================
+
 
 st.divider()
+
 
 
 if st.button("🔄 게임 초기화"):
 
 
-    reset = {
+    st.session_state.p1_pos = 0
 
-        "p1_pos":0,
-
-        "p2_pos":0,
-
-        "current_player":1,
-
-        "quiz":None,
-
-        "quiz_country":None,
-
-        "next_button":False,
-
-        "extra_move":False,
-
-        "need_quiz":False,
-
-        "last_result":None,
-
-        "p1_finished":False,
-
-        "p2_finished":False,
-
-        "room":"room1"
-
-    }
+    st.session_state.p2_pos = 0
 
 
-    save_game_state(reset)
+    st.session_state.current_player = 1
 
 
-    st.session_state.clear()
+    st.session_state.quiz = None
+
+    st.session_state.quiz_country = None
 
 
-    st.rerun()
+    st.session_state.next_button = False
+
+
+    st.session_state.extra_move = False
+
+
+    st.session_state.last_result = None
+
+
+    st.session_state.p1_finished = False
+
+    st.session_state.p2_finished = False
+
+
+
+    st.rerun()   
