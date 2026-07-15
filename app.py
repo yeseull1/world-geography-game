@@ -1,84 +1,52 @@
-# =========================
-# 1/5
-# import ~ 초기 상태 ~ 퀴즈 생성
-# =========================
-
 import streamlit as st
 import pandas as pd
 import random
 
-
-# =========================
-# 페이지 설정
-# =========================
-
-st.set_page_config(
-    page_title="세계지리 게임",
-    layout="wide"
-)
-
-
+st.set_page_config(page_title="세계지리 게임", layout="wide")
 st.title("🌍 세계지리 게임")
 
 
-# =========================
-# 데이터
-# =========================
+@st.cache_data
+def load_data():
+    return pd.read_csv("countries.csv")
 
-countries = pd.read_csv("countries.csv")
 
+countries = load_data()
 board = countries["country"].tolist()
 
 
-# =========================
-# 기본 상태 설정
-# =========================
-
-default_state = {
-
-    "p1_pos": 0,
-
-    "p2_pos": 0,
-
-    "current_player": 1,
-
-    "quiz": None,
-
-    "quiz_country": None,
-
-    "next_button": False,
-
-    "extra_move": False,
-
-    "last_result": None,
-
-    "p1_finished": False,
-
-    "p2_finished": False
-
-}
+def get_start():
+    result = countries[countries["country"] == "대한민국"]
+    return result.index[0] if len(result) > 0 else 0
 
 
-for key, value in default_state.items():
-
-    if key not in st.session_state:
-
-        st.session_state[key] = value
+START = get_start()
 
 
+def reset_game():
+    st.session_state.game = {
+        "p1_pos": START,
+        "p2_pos": START,
+        "turn": 1,
+        "phase": "quiz",
+        "quiz": None,
+        "answer_result": None,
+        "dice": None,
+        "winner": None
+    }
 
-# =========================
-# 퀴즈 생성 함수
-# =========================
+
+if "game" not in st.session_state:
+    reset_game()
+
+
+game = st.session_state.game
+
 
 def create_quiz(country):
+    data = countries[countries["country"] == country].iloc[0]
 
-    data = countries[
-        countries["country"] == country
-    ].iloc[0]
-
-
-    q_type = random.choice(
+    kind = random.choice(
         [
             "capital",
             "climate",
@@ -87,86 +55,50 @@ def create_quiz(country):
         ]
     )
 
-
-    if q_type == "capital":
-
+    if kind == "capital":
         question = f"{country}의 수도는?"
-
         answer = str(data["capital"])
-
         pool = countries["capital"].astype(str).tolist()
 
-
-    elif q_type == "climate":
-
-        question = f"{country}의 기후는?"
-
+    elif kind == "climate":
+        question = f"{country}의 기후 특징은?"
         answer = str(data["climate"])
-
         pool = countries["climate"].astype(str).tolist()
 
-
-    elif q_type == "population":
-
+    elif kind == "population":
         question = f"{country}의 인구 정보는?"
-
         answer = str(data["population"])
-
         pool = countries["population"].astype(str).tolist()
 
-
     else:
-
         question = f"{country}의 생활 모습은?"
-
         answer = str(data["lifestyle"])
-
         pool = countries["lifestyle"].astype(str).tolist()
 
-
-
     pool = list(set(pool))
-
 
     wrong = [
         x for x in pool
         if x != answer
     ]
 
-
     choices = random.sample(
         wrong,
         min(3, len(wrong))
     )
 
-
     choices.append(answer)
-
 
     random.shuffle(choices)
 
-
     return {
-
         "question": question,
-
         "choices": choices,
-
         "answer": answer
-
     }
 
- # =========================
-# 2/5
-# 보드 출력
-# =========================
 
-
-st.subheader("🗺️ 세계 여행 보드")
-
-
-positions = {
-
+board_layout = {
     0:(0,0),
     1:(0,1),
     2:(0,2),
@@ -174,11 +106,9 @@ positions = {
     4:(0,4),
     5:(0,5),
     6:(0,6),
-
     7:(1,6),
     8:(2,6),
     9:(3,6),
-
     10:(4,6),
     11:(4,5),
     12:(4,4),
@@ -186,325 +116,111 @@ positions = {
     14:(4,2),
     15:(4,1),
     16:(4,0),
-
     17:(3,0),
     18:(2,0),
     19:(1,0)
-
 }
 
 
+def draw_board():
+    grid = [
+        [""] * 7
+        for _ in range(5)
+    ]
 
-grid = [
+    for idx, pos in board_layout.items():
+        r, c = pos
 
-    [""] * 7
+        name = board[idx]
 
-    for _ in range(5)
+        if game["p1_pos"] == idx:
+            name = "🔴 " + name
 
-]
+        if game["p2_pos"] == idx:
+            name = "🔵 " + name
 
-
-
-for idx, (r,c) in positions.items():
-
-    name = board[idx]
-
-
-    if st.session_state.p1_pos == idx:
-
-        name = "🔴 " + name
-
-
-    if st.session_state.p2_pos == idx:
-
-        name = "🔵 " + name
+        grid[r][c] = name
 
 
-    grid[r][c] = name
+    st.markdown(
+        """
+        <style>
+        .cell{
+            border:2px solid #555;
+            height:80px;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            text-align:center;
+            font-size:13px;
+            border-radius:10px;
+            padding:5px;
+        }
+        .blank{
+            height:80px;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
 
 
+    for row in grid:
+        cols = st.columns(7)
+
+        for col, item in zip(cols, row):
+
+            if item:
+                col.markdown(
+                    f"<div class='cell'>{item}</div>",
+                    unsafe_allow_html=True
+                )
+
+            else:
+                col.markdown(
+                    "<div class='blank'></div>",
+                    unsafe_allow_html=True
+                )
 
 
-st.markdown(
-"""
-<style>
+st.subheader("🗺️ 세계 여행 보드")
 
-.cell{
-
-border:2px solid #444;
-
-height:90px;
-
-display:flex;
-
-align-items:center;
-
-justify-content:center;
-
-text-align:center;
-
-font-size:13px;
-
-padding:5px;
-
-border-radius:10px;
-
-word-break:keep-word;
-
-}
-
-.blank{
-
-height:90px;
-
-}
-
-</style>
-""",
-unsafe_allow_html=True
-)
+draw_board()
 
 
-
-for row in grid:
-
-    cols = st.columns(7)
-
-
-    for col, item in zip(cols, row):
-
-        if item:
-
-            col.markdown(
-                f"""
-                <div class="cell">
-                {item}
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-        else:
-
-            col.markdown(
-                """
-                <div class="blank"></div>
-                """,
-                unsafe_allow_html=True
-            )
-
-
-
-st.divider()
-
-
-
-if st.session_state.current_player == 1:
-
+if game["turn"] == 1:
     st.info("🔴 플레이어 1 차례")
-
 else:
-
     st.info("🔵 플레이어 2 차례")
 
-    # =========================
-# 3/5
-# 주사위 이동 + 승리 처리
-# =========================
 
+if game["phase"] == "quiz" and game["quiz"] is None:
 
-# =========================
-# 주사위 버튼
-# =========================
+    if game["turn"] == 1:
+        country = board[game["p1_pos"]]
 
-if (
-    st.session_state.quiz is None
-    and not st.session_state.next_button
-    and not st.session_state.p1_finished
-    and not st.session_state.p2_finished
-):
+    else:
+        country = board[game["p2_pos"]]
 
 
-    if st.button("🎲 주사위 굴리기"):
+    game["quiz"] = create_quiz(country)
 
 
-        dice = random.randint(1, 3)
+if game["phase"] == "quiz" and game["quiz"]:
 
 
-        st.write(
-            f"🎲 {dice}칸 이동!"
-        )
-
-
-
-        # =========================
-        # 플레이어 1 이동
-        # =========================
-
-        if st.session_state.current_player == 1:
-
-
-            new_pos = (
-                st.session_state.p1_pos + dice
-            )
-
-
-            if new_pos >= 20:
-
-                st.session_state.p1_finished = True
-
-                st.session_state.p1_pos = new_pos % 20
-
-
-            else:
-
-                st.session_state.p1_pos = new_pos
-
-
-
-            country = board[
-                st.session_state.p1_pos
-            ]
-
-
-
-        # =========================
-        # 플레이어 2 이동
-        # =========================
-
-        else:
-
-
-            new_pos = (
-                st.session_state.p2_pos + dice
-            )
-
-
-            if new_pos >= 20:
-
-                st.session_state.p2_finished = True
-
-                st.session_state.p2_pos = new_pos % 20
-
-
-            else:
-
-                st.session_state.p2_pos = new_pos
-
-
-
-            country = board[
-                st.session_state.p2_pos
-            ]
-
-
-
-        # =========================
-        # 승리 처리
-        # =========================
-
-        if st.session_state.p1_finished:
-
-
-            st.balloons()
-
-            st.success(
-                "🎉 플레이어 1 승리!"
-            )
-
-            st.stop()
-
-
-
-        if st.session_state.p2_finished:
-
-
-            st.balloons()
-
-            st.success(
-                "🎉 플레이어 2 승리!"
-            )
-
-            st.stop()
-
-
-
-        st.session_state.quiz_country = country
-
-
-
-        # =========================
-        # 추가 이동 여부
-        # =========================
-
-        if st.session_state.extra_move:
-
-
-            st.success(
-                f"{country} 이동 완료!"
-            )
-
-
-            st.session_state.extra_move = False
-
-
-
-            if st.session_state.current_player == 1:
-
-                st.session_state.current_player = 2
-
-
-            else:
-
-                st.session_state.current_player = 1
-
-
-
-            st.session_state.quiz = create_quiz(country)
-
-
-
-        else:
-
-
-            st.session_state.quiz = create_quiz(country)
-
-
-
-        st.rerun()
-
-        # =========================
-# 4/5
-# 퀴즈 진행 + 제출 + 다음으로
-# =========================
-
-
-# =========================
-# 퀴즈
-# =========================
-
-if st.session_state.quiz:
-
-
-    q = st.session_state.quiz
-
+    q = game["quiz"]
 
     st.subheader("📚 국가 퀴즈")
 
-
-    st.write(
-        q["question"]
-    )
+    st.write(q["question"])
 
 
     answer = st.radio(
-
         "정답 선택",
-
-        q["choices"]
-
+        q["choices"],
+        key=f"answer_{game['turn']}"
     )
-
 
 
     if st.button("제출"):
@@ -512,127 +228,142 @@ if st.session_state.quiz:
 
         if answer == q["answer"]:
 
+            st.success("🎉 정답!")
 
-            st.success(
-                "🎉 정답!"
-            )
+            game["answer_result"] = "correct"
 
-
-            st.session_state.last_result = "correct"
-
+            game["phase"] = "dice"
 
 
         else:
 
+            st.error("❌ 오답!")
 
-            st.error(
-                "❌ 오답!"
-            )
+            game["answer_result"] = "wrong"
 
-
-            st.session_state.last_result = "wrong"
+            game["phase"] = "turn_end"
 
 
-
-        st.session_state.next_button = True
-
+        game["quiz"] = None
 
         st.rerun()
 
 
 
+if game["phase"] == "dice":
+
+    st.subheader("🎲 주사위 굴리기")
 
 
-# =========================
-# 다음으로
-# =========================
-
-if st.session_state.next_button:
+    if st.button("🎲 주사위"):
 
 
-    if st.button("➡️ 다음으로"):
+        dice = random.randint(1,3)
+
+        game["dice"] = dice
 
 
-        st.session_state.quiz = None
+        if game["turn"] == 1:
 
-        st.session_state.next_button = False
+            new_pos = game["p1_pos"] + dice
 
+            if new_pos >= 20:
 
-
-        # =========================
-        # 정답
-        # =========================
-
-        if st.session_state.last_result == "correct":
-
-
-            st.session_state.extra_move = True
-
-
-
-        # =========================
-        # 오답
-        # =========================
-
-        elif st.session_state.last_result == "wrong":
-
-
-
-            if st.session_state.current_player == 1:
-
-                st.session_state.current_player = 2
-
+                game["winner"] = 1
 
             else:
 
-                st.session_state.current_player = 1
+                game["p1_pos"] = new_pos
+
+
+        else:
+
+            new_pos = game["p2_pos"] + dice
+
+
+            if new_pos >= 20:
+
+                game["winner"] = 2
+
+            else:
+
+                game["p2_pos"] = new_pos
+
+
+        game["phase"] = "turn_end"
+
+        st.rerun()
 
 
 
-        st.session_state.last_result = None
+if game["phase"] == "turn_end":
+
+
+    if game["winner"]:
+
+        st.balloons()
+
+        st.success(
+            f"🎉 플레이어 {game['winner']} 승리!"
+        )
+
+        st.stop()
+
+
+
+    if game["answer_result"] == "correct":
+
+        st.info(
+            f"🎲 {game['dice']}칸 이동했습니다."
+        )
+
+
+    else:
+
+        st.info(
+            "이동 없이 턴이 종료됩니다."
+        )
+
+
+
+    if st.button("➡️ 다음 플레이어"):
+
+
+        if game["turn"] == 1:
+
+            game["turn"] = 2
+
+        else:
+
+            game["turn"] = 1
+
+
+        game["phase"] = "quiz"
+
+        game["quiz"] = None
+
+        game["answer_result"] = None
+
+        game["dice"] = None
 
 
         st.rerun()
 
-        # =========================
-# 5/5
-# 게임 초기화
-# =========================
 
 
 st.divider()
 
 
-
 if st.button("🔄 게임 초기화"):
 
-
-    st.session_state.p1_pos = 0
-
-    st.session_state.p2_pos = 0
+    reset_game()
 
 
-    st.session_state.current_player = 1
+    for key in list(st.session_state.keys()):
+
+        if key.startswith("answer_"):
+
+            del st.session_state[key]
 
 
-    st.session_state.quiz = None
-
-    st.session_state.quiz_country = None
-
-
-    st.session_state.next_button = False
-
-
-    st.session_state.extra_move = False
-
-
-    st.session_state.last_result = None
-
-
-    st.session_state.p1_finished = False
-
-    st.session_state.p2_finished = False
-
-
-
-    st.rerun()   
+    st.rerun()
